@@ -1,5 +1,6 @@
-from pydantic import BaseModel 
-from typing import List, Optional, Dict 
+from pydantic import BaseModel , Field 
+ 
+from typing import List, Optional, Dict  
 
 
 
@@ -31,7 +32,7 @@ class Component(BaseModel):
     outputs: List[str]
 
 
-class ImplementationStep(BaseModel):
+class ImplementationStep(BaseModel): # type: ignore
     step_number: int
     title: str
     description: str
@@ -84,13 +85,30 @@ class DescriptionRevisionInput(BaseModel):
     verification: VerificationResult
 
 
-class ImplementationStep(BaseModel):
-    step_number: int
-    title: str
-    description: str
-
-
 class ImplementationPlan(BaseModel):
     module_name: str
     objective: str
     steps: List[ImplementationStep]
+
+class PseudocodeGenerationOutput(BaseModel):
+    module_name: str
+    objective: str
+    inputs: List[str]
+    outputs: List[str]
+    pseudocode: List[str]
+    assumptions: List[str]
+    unresolved_issues: List[str]
+
+class CodeOuput(BaseModel):
+    component_name :str 
+    code: str = Field(
+        description="synthesizable Python code for this component."
+    )
+    assumptions: list[str] = Field(default_factory=list)
+
+
+class ReflectionOutput(BaseModel):
+    needs_revision: bool
+    feedback: List[str] = Field(default_factory=list)
+    reasoning: str
+    corrected_code: Optional[CodeOuput] = None

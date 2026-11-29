@@ -366,7 +366,7 @@ def save_raw_response(raw_content: str) -> None:
 
 
 def _parse_pseudocode_response(raw_content: str) -> PseudocodeGenerationOutput:
-    """Parse and validate the Pydantic JSON contract without repairing pseudocode."""
+    """Parse the model response and normalize structured port descriptions."""
 
     if not raw_content.strip():
         raise ValueError("The model returned an empty response.")
@@ -406,8 +406,27 @@ def _parse_pseudocode_response(raw_content: str) -> PseudocodeGenerationOutput:
     for field in ["inputs", "outputs", "assumptions", "unresolved_issues"]:
         if not isinstance(data[field], list):
             raise ValueError(f"'{field}' must be an array.")
-        if not all(isinstance(item, str) for item in data[field]):
-            raise ValueError(f"Every item in '{field}' must be a string.")
+        normalized = []
+        for item in data[field]:
+            if isinstance(item, str):
+                normalized.append(item)
+            elif field in {"inputs", "outputs"} and isinstance(item, dict):
+                name = item.get("name")
+                if not isinstance(name, str) or not name.strip():
+                    raise ValueError(
+                        f"Port objects in '{field}' must contain a non-empty string 'name'."
+                    )
+                details = [
+                    f"{key}: {value}"
+                    for key, value in item.items()
+                    if key != "name" and value is not None
+                ]
+                normalized.append(
+                    f"{name} ({'; '.join(details)})" if details else name
+                )
+            else:
+                raise ValueError(f"Every item in '{field}' must be a string.")
+        data[field] = normalized
 
     return PseudocodeGenerationOutput.model_validate(data)
 
@@ -478,6 +497,7 @@ Additional instructions:
 - Include matching UNRESOLVED entries for implementation-affecting ambiguities.
 - Do not use legacy syntax.
 - Return all seven required fields.
+- Return inputs, outputs, assumptions, and unresolved_issues as arrays of strings. For each input or output, include its name and any stated width in one string, such as "data_in (width: 8 bits)". Do not return port objects.
 - Return exactly one valid JSON object and no Markdown.
 """
 

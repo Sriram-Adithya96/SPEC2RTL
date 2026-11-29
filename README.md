@@ -328,7 +328,31 @@ pip install -r requirements.txt
 copy .env.example .env
 ```
 
-The repository contains an `.env.example` file with variables such as OpenRouter credentials and Qdrant settings, but the currently active `src/llm/llm.py` implementation does not read those values in the active `get_llm()` path.
+## Running the Web App
+
+Install the Python dependencies from the repository root, including the API server packages:
+
+```powershell
+pip install -r requirements.txt
+```
+
+Start the backend in one PowerShell window from the `SPEC2RTL` directory:
+
+```powershell
+python -m uvicorn api.main:app --reload --port 8000
+```
+
+Start the frontend in a second window:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Open the Vite URL shown in the frontend terminal. The frontend proxies `/api` requests to `127.0.0.1:8000`.
+
+The active `src/llm/llm.py` implementation reads `SPEC2RTL_OPENROUTER_KEY` and `SPEC2RTL_OPENROUTER_MODEL` from the environment. Set a valid OpenRouter key in `.env` before starting a pipeline run.
 
 ## 10. Environment Variables and Configuration
 
@@ -452,7 +476,7 @@ The repository is a working prototype, but it has several important limitations 
 - No reflection agent integration: `src/agents/reflection.py` is empty, and the architecture document explicitly notes the missing repair flow.
 - No human approval gate: the workflow proceeds from ingest to verification without an explicit approval step.
 - `ingest_node` discards child chunks after creating them; vector retrieval is not part of the compiled graph.
-- The active `get_llm()` implementation is fixed to Groq and does not use the environment-variable-based per-agent configuration from `.env.example`.
+- The active `get_llm()` implementation uses OpenRouter with the configured model and API key; per-agent model selection is not implemented.
 - The code generation path emits a code string rather than a verified end-to-end HDL artifact for a specific target language.
 - Verification is static and uses the original specification as a textual reference; it does not compile, simulate, or formally prove the generated code.
 - The project includes concept-level documentation that describes future capabilities not connected to the current implementation.

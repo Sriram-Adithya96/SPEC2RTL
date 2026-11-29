@@ -11,3 +11,6 @@ pymupdf
 qdrant-client
 langchain-qdrant
 langchain-openrouter
+fastapi
+uvicorn[standard]
+python-multipart

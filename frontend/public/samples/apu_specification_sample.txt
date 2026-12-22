@@ -1,0 +1,43 @@
+32-Bit Configurable Arithmetic Processing Unit
+1. Overview
+The system shall implement a configurable 32-bit arithmetic processing unit (APU). The APU accepts two 32-bit operands and performs an operation selected through a 4-bit operation code. The unit is intended to operate as a synchronous hardware block.
+2. Clock and Reset
+The APU shall use a signal named clk as its clock input. The clock frequency shall be 100 MHz. The APU shall use a signal named rst_n as an active-low synchronous reset. When rst_n is low, the result register shall be cleared to zero and the busy signal shall be deasserted.
+3. Inputs
+The following input signals shall be provided:
+- operand_a[31:0]: first 32-bit operand.
+- operand_b[31:0]: second 32-bit operand.
+- opcode[3:0]: operation selector.
+- start: starts a new operation when asserted for one clock cycle.
+- clk: 100 MHz clock input.
+- rst_n: active-low synchronous reset.
+4. Outputs
+The following output signals shall be provided:
+- result[31:0]: 32-bit operation result.
+- valid: asserted for one clock cycle when result contains a valid value.
+- busy: asserted while the unit is processing an operation.
+- error: asserted when opcode is not supported.
+5. Supported Operations
+The opcode values shall select the following operations:
+- 4'b0000: unsigned addition, operand_a + operand_b.
+- 4'b0001: unsigned subtraction, operand_a - operand_b.
+- 4'b0010: bitwise AND.
+- 4'b0011: bitwise OR.
+- 4'b0100: bitwise XOR.
+- 4'b0101: logical left shift of operand_a by the lower 5 bits of operand_b.
+- 4'b0110: logical right shift of operand_a by the lower 5 bits of operand_b.
+All other opcode values are unsupported and shall cause error to be asserted.
+6. Functional Behavior
+When start is asserted while busy is low, the APU shall capture operand_a, operand_b, and opcode. The selected operation shall be performed in one clock cycle. On the following clock edge, result shall contain the computed value and valid shall be asserted for one clock cycle. busy shall remain asserted during processing and shall return low when the result becomes valid.
+7. Arithmetic Behavior
+Addition and subtraction shall operate on unsigned 32-bit operands. Overflow and underflow shall wrap around modulo 2^32. No saturation behavior is required.
+8. Reset Behavior
+When rst_n is asserted low, result shall be set to 32'b0, valid shall be set to 0, busy shall be set to 0, and error shall be set to 0. Normal operation may resume on the first active clock edge after rst_n returns high.
+9. Timing Requirements
+The APU shall operate at a clock frequency of 100 MHz. A new operation shall not be accepted while busy is high. The latency from accepting start to asserting valid shall be exactly one clock cycle.
+10. Interface Requirements
+All signals listed in the Inputs and Outputs sections shall be synchronous to clk. No asynchronous input or output protocol is specified.
+11. Resource Constraints
+The implementation shall use a single 32-bit result register. The specification does not require a specific implementation for the arithmetic or logical operations. No memory block is required.
+12. Ambiguities and Notes
+The specification does not define behavior when start is asserted in the same clock cycle that busy transitions from high to low. The implementation should preserve the stated rule that a new operation is accepted only when busy is low.

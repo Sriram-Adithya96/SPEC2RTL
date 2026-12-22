@@ -323,9 +323,6 @@ class RunManager:
                     if not agent.get("model"):
                         agent["model"] = get_agent_model(agent_name)
                 self._remember(metadata)
-                # Sync local run and its artifacts to MongoDB Atlas if connected
-                self._write_db(metadata)
-                self._persist_artifacts_to_db(metadata["run_id"], path.parent)
 
         # Also load past runs from MongoDB Atlas (crucial when Render restarts with an empty disk)
         try:

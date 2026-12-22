@@ -1,9 +1,12 @@
-import { CloudUpload, FileText, Loader2, Square, X } from "lucide-react";
+import { CloudUpload, Download, Eye, FileText, Loader2, Sparkles, Square, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { useRuns } from "../context/RunContext";
 import { formatBytes } from "../lib/format";
 
 const MAX_BYTES = 20 * 1024 * 1024;
+const SAMPLE_DOCX_URL = "/samples/apu_specification_sample.docx";
+const SAMPLE_TXT_URL = "/samples/apu_specification_sample.txt";
+const SAMPLE_FILENAME = "apu_specification_sample.docx";
 
 function fileKind(file) {
   const name = file.name.toLowerCase();
@@ -18,6 +21,10 @@ export default function UploadPanel() {
   const [file, setFile] = useState(null);
   const [message, setMessage] = useState("");
   const [dragOver, setDragOver] = useState(false);
+  const [loadingSample, setLoadingSample] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewText, setPreviewText] = useState("");
+  const [loadingPreview, setLoadingPreview] = useState(false);
 
   function choose(next) {
     if (!next) return;
@@ -50,6 +57,45 @@ export default function UploadPanel() {
     }
   }
 
+  async function loadSampleFile() {
+    if (running || loadingSample) return;
+    setLoadingSample(true);
+    setMessage("");
+    try {
+      const response = await fetch(SAMPLE_DOCX_URL);
+      if (!response.ok) {
+        throw new Error("Could not load the sample specification file.");
+      }
+      const blob = await response.blob();
+      const sampleFile = new File([blob], SAMPLE_FILENAME, {
+        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      });
+      choose(sampleFile);
+      setPreviewOpen(false);
+    } catch (error) {
+      setMessage(error.message || "Could not load the sample specification.");
+    } finally {
+      setLoadingSample(false);
+    }
+  }
+
+  async function openSamplePreview() {
+    setPreviewOpen(true);
+    if (previewText) return;
+    setLoadingPreview(true);
+    try {
+      const response = await fetch(SAMPLE_TXT_URL);
+      if (!response.ok) {
+        throw new Error("Unable to load sample specification preview.");
+      }
+      setPreviewText(await response.text());
+    } catch (error) {
+      setPreviewText(error.message || "Unable to load preview.");
+    } finally {
+      setLoadingPreview(false);
+    }
+  }
+
   /* Drop zone styling matching reference dark theme */
   const zoneClass = [
     "mt-4 flex w-full flex-col items-center rounded-xl border-2 border-dashed",
@@ -65,7 +111,9 @@ export default function UploadPanel() {
     <div>
       {/* Title */}
       <h2 className="text-xl font-bold font-mono tracking-tight text-[var(--text)]">Upload Hardware Specification</h2>
-      <p className="mt-1 text-xs text-[var(--mute)]">PDF or DOCX (≤ 20 MB) · Automatic extraction & Verilog synthesis</p>
+      <p className="mt-1 text-xs text-[var(--mute)]">
+        PDF or DOCX (≤ 20 MB) · Digital hardware specs (signals, ports, FSMs, timing) · Automatic Verilog synthesis
+      </p>
 
       {/* Drop zone */}
       <button
@@ -95,6 +143,43 @@ export default function UploadPanel() {
         className="hidden"
         onChange={(e) => { choose(e.target.files?.[0]); e.target.value = ""; }}
       />
+
+      {/* Built-in example specification strip for new users */}
+      <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl border border-[rgba(125,211,252,0.2)] bg-[rgba(16,22,32,0.55)] px-3.5 py-2.5">
+        <div className="flex items-center gap-2 min-w-0">
+          <Sparkles size={14} className="shrink-0 text-[var(--acc)]" aria-hidden="true" />
+          <span className="truncate font-mono text-xs text-[var(--mute)]">
+            New here? Try sample: <span className="font-semibold text-[var(--text)]">32-Bit APU Spec (.docx)</span>
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={openSamplePreview}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-transparent px-2.5 py-1.5 font-mono text-[11px] font-semibold text-[var(--mute)] transition hover:border-[var(--acc)] hover:text-[var(--text)]"
+          >
+            <Eye size={13} aria-hidden="true" />
+            View Spec
+          </button>
+          <a
+            href={SAMPLE_DOCX_URL}
+            download={SAMPLE_FILENAME}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] bg-transparent px-2.5 py-1.5 font-mono text-[11px] font-semibold text-[var(--mute)] transition hover:border-[var(--acc)] hover:text-[var(--text)]"
+          >
+            <Download size={13} aria-hidden="true" />
+            Download
+          </a>
+          <button
+            type="button"
+            onClick={loadSampleFile}
+            disabled={running || loadingSample}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(125,211,252,0.35)] bg-[rgba(125,211,252,0.12)] px-3 py-1.5 font-mono text-[11px] font-bold text-[var(--acc)] transition hover:bg-[rgba(125,211,252,0.2)] disabled:opacity-40"
+          >
+            {loadingSample ? <Loader2 size={12} className="animate-spin" aria-hidden="true" /> : null}
+            Use Sample
+          </button>
+        </div>
+      </div>
 
       {/* Selected file chip */}
       {file && (
@@ -178,6 +263,74 @@ export default function UploadPanel() {
           </button>
         )}
       </div>
+
+      {/* Sample specification preview modal */}
+      {previewOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="sample-preview-title"
+          onClick={() => setPreviewOpen(false)}
+        >
+          <div
+            className="glass flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden border border-[var(--line)] bg-[#0b1120] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[var(--line)] px-5 py-4">
+              <div>
+                <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--acc2)]">
+                  Example Specification
+                </p>
+                <h3 id="sample-preview-title" className="font-mono text-sm font-bold text-[var(--text)]">
+                  {SAMPLE_FILENAME} — 32-Bit Configurable Arithmetic Processing Unit
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(false)}
+                className="rounded-lg p-2 text-[var(--mute)] hover:bg-[rgba(255,255,255,0.06)] hover:text-[var(--text)]"
+                aria-label="Close sample preview"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-5 py-4">
+              {loadingPreview ? (
+                <div className="flex items-center gap-2 py-8 font-mono text-xs text-[var(--mute)]">
+                  <Loader2 size={14} className="animate-spin" />
+                  Loading specification preview…
+                </div>
+              ) : (
+                <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-[var(--text)]">
+                  {previewText}
+                </pre>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[var(--line)] px-5 py-3">
+              <a
+                href={SAMPLE_DOCX_URL}
+                download={SAMPLE_FILENAME}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] px-3.5 py-2 font-mono text-xs font-semibold text-[var(--text)] hover:border-[var(--acc)] hover:text-[var(--acc)]"
+              >
+                <Download size={14} />
+                Download .docx
+              </a>
+              <button
+                type="button"
+                onClick={loadSampleFile}
+                disabled={running || loadingSample}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#a78bfa] to-[#6366f1] px-4 py-2 font-mono text-xs font-bold text-white shadow hover:opacity-95 disabled:opacity-40"
+              >
+                {loadingSample ? <Loader2 size={13} className="animate-spin" /> : null}
+                Use This Specification
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
